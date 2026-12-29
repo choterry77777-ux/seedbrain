@@ -7,7 +7,7 @@ SeedBrain stores a brain compactly in two ways: wiring is **regenerated from a s
 - **Seeding did not help.** A 4× larger model whose untrained weights come from a seed did about the same as the same model with those weights set to zero, and it needs more RAM and time.
 - **The memory is very fast and was slightly better on prose, but worse on code.** Its edge on prose shrank as the models grew (+3.1, +0.9, +0.4 points), and on the two larger sizes its loss was worse than the transformer's.
 - **The "surprise" rule made no measurable difference** compared with storing always.
-- **All transformers here are under-trained.** Training the ordinary one 3× longer matched or beat every new method trained 1×. Among the 3× runs measured, the seeded model had lower test loss than the 3× transformer in 2 of 4, and the hybrid in 0 of 4.
+- **All transformers here are under-trained.** Training the ordinary one 3× longer matched or beat every new method trained 1×. Among the 3× runs measured, the seeded model had lower test loss than the 3× transformer in 2 of 6, and the hybrid in 1 of 6.
 - **We do not claim anything here is new.** See [Related work](#related-work-and-how-this-differs).
 
 ## Methods
@@ -135,10 +135,10 @@ Next character right (%) / test loss (bits). The memory still reads the text onc
 |---|---|---|---|---|
 | Manual pages | ~30K | 56.6 / 2.304 | 57.2 / 2.275 | 55.7 / 2.438 |
 | Manual pages | ~120K | 61.2 / 2.045 | 61.2 / 2.041 | 60.7 / 2.118 |
-| Manual pages | ~520K | 62.8 / 1.974 | not measured | not measured |
+| Manual pages | ~520K | 62.8 / 1.974 | 62.9 / 1.985 | 63.1 / 1.967 |
 | Go standard library | ~30K | 42.7 / 3.393 | 40.8 / 3.535 | 38.7 / 3.809 |
 | Go standard library | ~120K | 47.7 / 3.149 | 48.5 / 3.278 | 46.3 / 3.243 |
-| Go standard library | ~520K | 50.9 / 2.978 | not measured | not measured |
+| Go standard library | ~520K | 50.9 / 2.978 | 51.9 / 3.011 | 49.4 / 3.028 |
 
 ## Memory and training time
 

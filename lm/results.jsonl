@@ -207,3 +207,7 @@
 {"phase": "fast", "kind": "keep", "size": 2, "chars_per_s": 6378.913455033897, "right": 60.95, "differs_by": 8.58306884765625e-06}
 {"phase": "fast", "kind": "mem", "size": 2, "chars_per_s": 320959.90205081116, "right": 62.595, "differs_by": 0.0}
 {"phase": "fast", "kind": "hybrid", "size": 2, "chars_per_s": 17169.03044375698, "right": 63.42, "differs_by": 9.5367431640625e-06}
+{"phase": "main", "kind": "hybrid_long", "size": 2, "corpus": "man", "seed": 1, "lr": 0.005, "steps": 9000, "val_bits": 1.729193008998967, "acc": 63.094146097398266, "bits": 1.967159549202181, "eta": 0.1, "tau": 0.95, "bytes": 2094140, "alone_acc": 62.06377168112075, "alone_bits": 1.9964735507965088}
+{"phase": "main", "kind": "hybrid_long", "size": 2, "corpus": "go", "seed": 1, "lr": 0.005, "steps": 9000, "val_bits": 1.9765068324713138, "acc": 49.41940460306871, "bits": 3.0278629222805002, "eta": 0.1, "tau": 0.95, "bytes": 2094140, "alone_acc": 48.91490160106738, "alone_bits": 3.030961751937866}
+{"phase": "main", "kind": "seed_long", "size": 2, "corpus": "man", "seed": 1, "lr": 0.012, "steps": 9000, "val_bits": 1.7420834302902222, "acc": 62.90339392928619, "bits": 1.9846292734146118, "bytes": 2094140}
+{"phase": "main", "kind": "seed_long", "size": 2, "corpus": "go", "seed": 1, "lr": 0.012, "steps": 9000, "val_bits": 1.946126103401184, "acc": 51.90283105403602, "bits": 3.010622024536133, "bytes": 2094140}
