@@ -93,7 +93,7 @@ Test accuracy after 10 passes (50,000 training images):
 - **The ordinary network was better at every size.** The brain came close only at the smallest one, where neither is much better than using the pixels directly.
 - The engine's own rule cannot do this at all (chance is 10%): a reward strengthens whatever just fired, without saying which answer it was for. What works is changing only the synapses into the neuron that answered, by how surprising the reward was. That is a known method (logistic bandit learning on random features), close to what the fly's mushroom body is thought to do.
 - With only "right or wrong" the brain also learns more slowly: 89–91% after one pass, against 92–96% for the ordinary network.
-- One run each, and both were only lightly tuned. The "told the correct digit" row often did best at the smallest step tried, so it is probably underestimated.
+- One run each, and both were only lightly tuned. At ~8K (both brain rows) and at ~160K ("told the correct digit") the best step size was at the edge of the range tried, so those numbers may be a little low.
 - The brain also keeps one average firing rate per middle neuron, about 10% on top of the learned numbers.
 
 ```bash
