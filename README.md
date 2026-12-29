@@ -129,6 +129,15 @@ python3 -c "import glob; t=' '.join(' '.join(open(f, errors='ignore').read() for
 cd lm && CHARS=12000000 python3 lm.py ../data/text/corpus.txt   # needs NumPy
 ```
 
+## Do the seed and only-store-changes ideas help a language model?
+
+Compared with an ordinary transformer storing the same number of bytes (details, all tables and related work: [`lm/README.md`](lm/README.md)):
+
+- Seeding a 4× larger model did **not** help, and cost more RAM and time.
+- A surprise-gated synapse memory wrote much faster and was slightly better on manual pages, but **worse on code**; the surprise rule itself made no measurable difference.
+- Training the ordinary transformer 3× longer matched or beat the new methods trained 1×.
+- None of this is claimed to be new.
+
 ## What is not done
 
 - Creatures that learn within their lifetime. The learning rule was fixed, but it has not been shown to help them yet.
@@ -170,7 +179,7 @@ cmd/bench   benchmarks for the lazy engine
 cmd/evolve  evolution of creatures
 cortex/     stamp engine, conventional engine, reference, group engines (C, Metal, Python)
 digits/     digit reading: spiking brain (C) and ordinary network (NumPy)
-lm/         next-character models: spiking nets and a small transformer (NumPy)
+lm/         next-character models: spiking nets, transformers, synapse memory (NumPy, C)
 ```
 
 ## Related work
