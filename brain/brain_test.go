@@ -114,3 +114,52 @@ func TestCreatureBrainsMatchFull(t *testing.T) {
 		t.Fatal("too quiet")
 	}
 }
+
+// The same lesson must cost the same whichever shard holds it.
+func TestStoredCountsEachSynapseOnce(t *testing.T) {
+	r := busySheet(128, 128, rand.New(rand.NewPCG(1, 1)))
+	size := func(shard int) int64 {
+		b := NewLazy(r, 4)
+		b.sh[shard].d[0] = &lesson{d: make([]int16, 1000)}
+		_, synapses, bytes := b.Stored()
+		if synapses != 1000 {
+			t.Fatalf("%d synapses, want 1000", synapses)
+		}
+		return bytes
+	}
+	if first, last := size(0), size(3); first != last {
+		t.Fatalf("shard 0 costs %d bytes, shard 3 costs %d", first, last)
+	}
+}
+
+// Two states that differ only in a spike still on its way are not the same state.
+func TestDigestSeesSpikesInFlight(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(3, 1))
+	r := busySheet(128, 128, rnd)
+	a, b := NewLazy(r, 3), NewFull(r)
+	for i := 0; i < 50; i++ {
+		var in []Input
+		for k := 0; k < 30; k++ {
+			in = append(in, Input{uint64(rnd.Int64N(r.Sites())), 400})
+		}
+		a.Step(in, 0)
+		b.Step(in, 0)
+	}
+	if a.Digest() != b.Digest() {
+		t.Fatal("states differ before any change")
+	}
+	site := uint64(0)
+	for !r.hears(site) {
+		site++
+	}
+	next := int(a.T+1) % (MaxDelay + 1)
+	lazy, full := a.Digest(), b.Digest()
+	a.box[next][0][a.owner(site)] = append(a.box[next][0][a.owner(site)], site<<12|(2048+500))
+	b.in[next][site] += 500
+	if a.Digest() == lazy || b.Digest() == full {
+		t.Fatal("digest did not notice a spike in flight")
+	}
+	if a.Digest() != b.Digest() {
+		t.Fatal("the same spike in flight gives different digests")
+	}
+}

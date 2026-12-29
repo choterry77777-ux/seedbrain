@@ -135,6 +135,13 @@ func (b *Full) Bytes() int64 {
 }
 
 func (b *Full) Digest() (h uint64) {
+	for ahead := 1; ahead <= MaxDelay; ahead++ {
+		for site, w := range b.in[(int(b.T)+ahead)%(MaxDelay+1)] {
+			if w != 0 && b.R.hears(uint64(site)) {
+				h += digestInput(uint64(site), ahead, w)
+			}
+		}
+	}
 	for i := range b.v {
 		if b.g[i] == 255 {
 			continue
@@ -144,7 +151,7 @@ func (b *Full) Digest() (h uint64) {
 			sp = never
 		}
 		if b.v[i] != 0 || sp != never {
-			h += digestNeuron(uint64(i), b.v[i], sp)
+			h += digestNeuron(uint64(i), b.v[i], sp, b.pay.owed(sp, b.T))
 		}
 		for j := b.first[i]; j < b.first[i+1]; j++ {
 			s := &b.syn[j]

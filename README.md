@@ -1,5 +1,7 @@
 # seedbrain
 
+![test](https://github.com/choterry77777-ux/seedbrain/actions/workflows/test.yml/badge.svg)
+
 Experiments in simulating large spiking neural networks cheaply on a laptop (a MacBook Air M2 with 16 GB).
 
 The networks are synthetic, cortex-like sheets: 80% excitatory and 20% inhibitory integrate-and-fire neurons, wired by rules from a seed rather than from real brain data. One tick is 1 ms. The goal was to see how close a laptop can get to the size of a human brain (86 billion neurons) in real time without giving up accuracy or learning, and to measure honestly where it falls short.
@@ -21,10 +23,12 @@ All numbers were measured on a MacBook Air M2, 16 GB.
 
 ### Lazy engine (`brain/`)
 
-- Matched the full reference bit for bit on 30 random brains (116.6M spikes, 7.0M learned synapses) and 60 creature brains. Three deliberately broken versions were all caught.
-- When activity stays the same, size barely matters: going from 16K to 86B potential neurons took 0.41 → 0.45 ms per tick and 20 → 22 MB.
-- A human-sized address space (86B neurons, 99.7T synapses) with only 58–578 spikes per tick ran at 1.7–18.5 ms per tick in 68–600 MB.
-- It loses once more than about 0.05% of neurons fire per tick. With 262K neurons firing evenly at 1, 2 and 5 Hz it was 2–5× slower than the ordinary approach, though it still used 1.9–5.2× less memory.
+- Matched the full reference bit for bit on 30 random brains (121.4M spikes, 9.0M learned synapses) and 60 creature brains (1.3M spikes). The compared state includes neurons, learned changes and spikes still in flight. Five deliberately broken versions were all caught.
+- When activity stays the same, size barely matters: going from 16K to 86B potential neurons took 0.50 → 0.73 ms per tick and 5.0 → 6.2 MB.
+- A human-sized address space (86B neurons, 99.7T synapses) with only 58–578 spikes per tick ran at about 1–13 ms per tick. Its data structures peaked at 15–120 MB, and the whole process at 37–187 MB.
+- It loses once more than about 0.05% of neurons fire per tick. With whole sheets firing at 1, 2 and 5 Hz (262K neurons × 100 synapses, 65K × 1000) it was 2–4× slower than the ordinary approach, though it used 4.5–18× less memory.
+
+Memory figures count the engine's own data structures unless they say "whole process". An earlier version counted stored synapses more than once when using several threads and reported 2–5× too much.
 
 ### Stamp engine (`cortex/cortex.c`)
 
@@ -84,17 +88,18 @@ So the group engine gets within about 2× of real time at full size, but it is n
 You need macOS on Apple Silicon (the C code uses NEON and Metal), Go 1.27+, clang, and Python 3 with NumPy for `rom.py`.
 
 ```bash
-go test ./brain                  # lazy engine vs full reference (about 1 min)
+go test ./brain                  # lazy engine vs full reference (about 1.5 min)
 go run ./cmd/bench scale         # also: activity, tune, rate
 go run ./cmd/evolve -secs 60     # evolve creatures; -nolearn turns learning off
 
 cd cortex
+make                             # builds test, bench and popbench
 make check                       # 32 random networks, three engines, must all match
 ./bench cond                     # stamp vs conventional: 1/2/5 Hz, wide wiring, bursts, learning
 ./bench size                     # how far the stamp engine scales
 ./bench shapes 7                 # does sharing axon shapes change the dynamics?
 
-make popbench rom12.bin          # rom12.bin is built by rom.py (about a minute)
+make rom12.bin                   # tables for the group engine, built by rom.py (about a minute)
 ROM=rom12.bin GPU=1 ./popbench hard 1000 128   # groups vs 1M real neurons
 ROM=rom12.bin GPU=1 ./popbench big 1000 512    # groups vs 4.2M real neurons
 ROM=rom12.bin GPU=1 ./popbench size 1000 512   # up to 86B neurons
@@ -121,7 +126,7 @@ cortex/     stamp engine, conventional engine, reference, group engines (C, Meta
 
 ## Credits
 
-- The code, tests and this README were written by Claude Opus 5.6 and Claude Opus 5.5 (Anthropic's AI models) in Claude Code.
+- The code, tests and this README were written by Claude Opus 5.6, Claude Opus 5.5 and Claude Sonnet 5.6 (Anthropic's AI models) in Claude Code.
 - ChatGPT 6.3 Astra (OpenAI) contributed to brainstorming, research direction discussions, and interpreting experimental results.
 - The idea and direction came from [@choterry77777-ux](https://github.com/choterry77777-ux).
 

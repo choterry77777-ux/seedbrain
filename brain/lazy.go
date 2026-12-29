@@ -306,11 +306,14 @@ func (b *Lazy) Stored() (neurons, synapses int, bytes int64) {
 	for i := range b.sh {
 		s := &b.sh[i]
 		neurons += s.nn
+		n := 0 // this shard's alone
 		for _, l := range s.d {
-			synapses += len(l.d)
+			n += len(l.d)
 		}
-		bytes += int64(cap(s.n))*32 + int64(len(s.d))*72 + int64(synapses)*2 + int64(cap(s.touched))*4 + int64(cap(s.fired))*16
+		synapses += n
+		bytes += int64(cap(s.n))*32 + int64(len(s.d))*72 + int64(n)*2 + int64(cap(s.touched))*4 + int64(cap(s.fired))*16
 	}
+	bytes += int64(cap(b.pay.at)+cap(b.pay.sum)) * 4
 	for _, a := range b.box {
 		for _, c := range a {
 			for _, e := range c {
@@ -330,13 +333,39 @@ func (b *Lazy) Fired(f func(site uint64, gene uint8)) {
 	}
 }
 
-func digestNeuron(site uint64, v, spike int32) uint64 {
-	return mix(mix(site+1) + uint64(uint32(v))<<32 + uint64(uint32(spike)))
+func digestNeuron(site uint64, v, spike, owed int32) uint64 {
+	return mix(mix(mix(site+1)+uint64(uint32(v))<<32+uint64(uint32(spike))) + uint64(uint32(owed)))
+}
+
+// digestInput is what will reach a site, ahead ticks from now.
+func digestInput(site uint64, ahead int, w int32) uint64 {
+	return mix(mix(site+5) + uint64(ahead)<<32 + uint64(uint32(w)))
+}
+
+// hears reports whether input to a site has any effect: a muscle or a neuron.
+func (r *Rules) hears(site uint64) bool {
+	return r.IO && int64(site)%r.W >= MotorX || r.First(site) != 255
 }
 func digestSyn(key uint64, d int32) uint64 { return mix(mix(key+7) ^ uint64(uint32(d))) }
 
-// Digest covers the complete state, ignoring how it is stored.
+// Digest covers everything that can change later results, ignoring how it is
+// stored: neurons, learned changes, and spikes that have not arrived yet.
 func (b *Lazy) Digest() (h uint64) {
+	for ahead := 1; ahead <= MaxDelay; ahead++ {
+		sum := map[uint64]int32{}
+		for _, from := range b.box[(int(b.T)+ahead)%(MaxDelay+1)] {
+			for _, events := range from {
+				for _, ev := range events {
+					sum[ev>>12] += int32(ev&4095) - 2048
+				}
+			}
+		}
+		for site, w := range sum {
+			if w != 0 && b.R.hears(site) {
+				h += digestInput(site, ahead, w)
+			}
+		}
+	}
 	for i := range b.sh {
 		s := &b.sh[i]
 		for j := range s.n {
@@ -348,7 +377,7 @@ func (b *Lazy) Digest() (h uint64) {
 			if b.T-sp > Window && b.pay.owed(sp, b.T) == 0 {
 				sp = never
 			}
-			h += digestNeuron(e.key-1, leakN(int32(e.v), b.R.Genes[e.g].Keep, b.T-e.last), sp)
+			h += digestNeuron(e.key-1, leakN(int32(e.v), b.R.Genes[e.g].Keep, b.T-e.last), sp, b.pay.owed(sp, b.T))
 		}
 		for key, l := range s.d {
 			for k, d := range l.d {

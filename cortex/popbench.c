@@ -140,7 +140,7 @@ int main(int argc, char **argv) {
 		n.burst = 0; n.hz = 4;
 		compare("steady 4.0 Hz, 4M", n, g, 500, 1);
 	} else if (!strcmp(cmd, "size")) {
-		for (int side = 4096; side <= (argc > 4 ? atoi(argv[4]) : 32768); side *= 2) {
+		for (int side = 4096; side <= (argc > 4 ? atoi(argv[4]) : gpu ? 524288 : 32768); side *= 2) {
 			if (side > 293000) side = 293120; // 85.9 billion
 			Net n = cortex(side, side, K, 100);
 			if (gpu) {
