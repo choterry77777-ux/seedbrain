@@ -122,7 +122,7 @@ cortex/     stamp engine, conventional engine, reference, group engines (C, Meta
 ## Credits
 
 - The code, tests and this README were written by Claude Opus 5.6 and Claude Opus 5.5 (Anthropic's AI models) in Claude Code.
-- ChatGPT (OpenAI) contributed to brainstorming, research direction discussions, and interpreting experimental results.
+- ChatGPT 6.3 Astra (OpenAI) contributed to brainstorming, research direction discussions, and interpreting experimental results.
 - The idea and direction came from [@choterry77777-ux](https://github.com/choterry77777-ux).
 
 ## License
