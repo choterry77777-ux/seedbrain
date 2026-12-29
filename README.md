@@ -1,0 +1,128 @@
+# seedbrain
+
+Experiments in simulating large spiking neural networks cheaply on a laptop (a MacBook Air M2 with 16 GB).
+
+The networks are synthetic, cortex-like sheets: 80% excitatory and 20% inhibitory integrate-and-fire neurons, wired by rules from a seed rather than from real brain data. One tick is 1 ms. The goal was to see how close a laptop can get to the size of a human brain (86 billion neurons) in real time without giving up accuracy or learning, and to measure honestly where it falls short.
+
+There are four engines. The first two give exactly the same results as a conventional simulator that stores every synapse. The last two only match it statistically.
+
+| Engine | Idea | Accuracy |
+|---|---|---|
+| `brain/` (Go) | Resting neurons and unlearned synapses are not stored. Wiring is recomputed from a hash; only synapses that learning changed are kept | Bit-identical to a reference that stores everything |
+| `cortex/cortex.c` | "Stamp" wiring: no synapses are stored. Each spike adds one of 256 shared axon shapes to its neighbourhood | Bit-identical to an optimized conventional engine |
+| `cortex/pop.c` | Tracks the voltage distribution of each block of neurons instead of the neurons | Statistics only |
+| `cortex/gpu.m` | The same blocks compressed to 12 numbers each, run on the GPU with Metal | Statistics only |
+
+`world/` is an endless procedural world of small creatures that carry the Go brains, and `cmd/evolve` evolves them from DNA.
+
+## Results
+
+All numbers were measured on a MacBook Air M2, 16 GB.
+
+### Lazy engine (`brain/`)
+
+- Matched the full reference bit for bit on 30 random brains (116.6M spikes, 7.0M learned synapses) and 60 creature brains. Three deliberately broken versions were all caught.
+- When activity stays the same, size barely matters: going from 16K to 86B potential neurons took 0.41 → 0.45 ms per tick and 20 → 22 MB.
+- A human-sized address space (86B neurons, 99.7T synapses) with only 58–578 spikes per tick ran at 1.7–18.5 ms per tick in 68–600 MB.
+- It loses once more than about 0.05% of neurons fire per tick. With 262K neurons firing evenly at 1, 2 and 5 Hz it was 2–5× slower than the ordinary approach, though it still used 1.9–5.2× less memory.
+
+### Stamp engine (`cortex/cortex.c`)
+
+This was compared with a conventional engine that stores every synapse in 3–4 bytes and is also tiled, SIMD-vectorized and multicore. Every run produced identical spikes.
+
+| Network | Activity | Speed vs conventional | Memory |
+|---|---|---|---|
+| 262K neurons × 1000 synapses, local wiring | 1 / 2 / 5 Hz | 1.9 / 2.0 / 2.1× faster | 105–118× smaller |
+| 262K × 1000, wide wiring | 1 / 2 / 5 Hz | 0.9 / 0.8 / 0.8× (slower) | 114–125× smaller |
+| 131K × 7000 | 1 / 2 / 5 Hz | 1.8 / 1.2 / 0.9× | 58× smaller |
+| Sudden bursts | | 1.5× | 63× smaller |
+| Reward learning | | 1.5× | 102× smaller |
+| Spike-timing learning (per synapse) | | 1.0× | 6.4–8.1× smaller |
+
+- `make check` compares a plain reference, the conventional engine and the stamp engine on 32 random networks (0.5–216 Hz, bursts, both kinds of learning). All 32 match exactly.
+- The real-time limit is about 4.2M neurons × 1000 synapses at 1 Hz (1.04 ms per tick). 67M neurons take 18.8 ms per tick in 232 MB.
+- Sharing 256 axon shapes did not visibly change the dynamics. At 7 Hz, firing rate, irregularity and pairwise correlation with 16, 256 and 65,536 shapes all stayed within the spread you get from re-drawing the wiring (`./bench shapes 7`).
+
+### Group engines (`cortex/pop.c`, `cortex/gpu.m`)
+
+Each g × g block of neurons is replaced by the share of its neurons at each voltage (144 bins, 3 classes for uneven input). The GPU version compresses each block to 12 numbers by balanced truncation, using tables built by `rom.py`.
+
+Accuracy against real neurons with the same wiring rules (1000 synapses, range 100). "Between wirings" is how much the real network itself changes when the random wiring is re-drawn.
+
+| Test | Groups | Mean rate error | Timing error |
+|---|---|---|---|
+| Sudden bursts, 1M neurons | 128², uncompressed | +4.9% | 14.7% (between wirings 5.7%) |
+| Sudden bursts, 1M neurons | 128², 12 numbers, GPU | +7.5% | 23.7% |
+| Steady ~5 Hz, 1M neurons | 128², 12 numbers, GPU | +5.1% | |
+| Steady 0.5 Hz, 1M neurons | 128², 12 numbers, GPU | +0.1% | |
+| Sudden bursts, 4.2M neurons | 512², 12 numbers, GPU | +4.7% | 19.5% (between wirings 5.2%) |
+| Steady ~6 Hz, 4.2M neurons | 512², 12 numbers, GPU | +3.1% | |
+
+Speed at human-brain size (85.8B neurons) on the M2 GPU:
+
+| Groups | ms per 1 ms tick | Memory |
+|---|---|---|
+| 512 × 512 (328K groups) | 0.98–2.2 in short runs, 1.4–1.9 sustained over 30 s | 40 MB |
+| 256 × 256 (1.3M groups) | 4.3–8.6 | 150 MB |
+
+So the group engine gets within about 2× of real time at full size, but it is not a simulation of 86 billion individual neurons. Keep these caveats in mind:
+
+- There are no individual neurons. You cannot ask which neuron fired when, and the groups cannot learn.
+- In the network used here, firing below about 2 Hz is almost entirely driven by the outside input. Good agreement there means little. The tests that matter are bursts and rates of 4 Hz and above.
+- The timing of sudden bursts is off by about 20%, and the swing of total activity is much smaller than in the real network (variance/mean 30 vs 72 at 4.2M neurons). The cause is not known yet.
+- Groups were only compared at 1000 synapses per neuron. The 7000-synapse comparison never finished.
+
+## What is not done
+
+- Creatures that learn within their lifetime. The learning rule was fixed, but it has not been shown to help them yet.
+- Zooming in: running groups normally and expanding only the patch you look at into real neurons.
+- A viewer that shows neurons firing.
+- Any test of whether these ideas help machine learning.
+
+## Building and running
+
+You need macOS on Apple Silicon (the C code uses NEON and Metal), Go 1.27+, clang, and Python 3 with NumPy for `rom.py`.
+
+```bash
+go test ./brain                  # lazy engine vs full reference (about 1 min)
+go run ./cmd/bench scale         # also: activity, tune, rate
+go run ./cmd/evolve -secs 60     # evolve creatures; -nolearn turns learning off
+
+cd cortex
+make check                       # 32 random networks, three engines, must all match
+./bench cond                     # stamp vs conventional: 1/2/5 Hz, wide wiring, bursts, learning
+./bench size                     # how far the stamp engine scales
+./bench shapes 7                 # does sharing axon shapes change the dynamics?
+
+make popbench rom12.bin          # rom12.bin is built by rom.py (about a minute)
+ROM=rom12.bin GPU=1 ./popbench hard 1000 128   # groups vs 1M real neurons
+ROM=rom12.bin GPU=1 ./popbench big 1000 512    # groups vs 4.2M real neurons
+ROM=rom12.bin GPU=1 ./popbench size 1000 512   # up to 86B neurons
+ROM=rom12.bin GPU=1 ./popbench long 1000 512   # 86B neurons for 30 s
+```
+
+Set `KEEP=some/dir` to cache the real-neuron runs that `popbench` compares against.
+
+## Layout
+
+```
+brain/      lazy engine, full reference, DNA encoding, tests (Go)
+world/      procedural world and creatures (Go)
+cmd/bench   benchmarks for the lazy engine
+cmd/evolve  evolution of creatures
+cortex/     stamp engine, conventional engine, reference, group engines (C, Metal, Python)
+```
+
+## Related work
+
+- Generating connectivity on the fly instead of storing it is not new. See Knight & Nowotny, [Larger GPU-accelerated brain simulations with procedural connectivity](https://www.nature.com/articles/s43588-020-00022-7) (Nature Computational Science, 2021). That paper notes that plastic synapses still have to be stored. The lazy engine here regenerates unchanged plastic synapses and stores only the ones learning changed. We did not find this exact combination elsewhere, but we only searched briefly.
+- The group engine is a population density method, and the compression is standard balanced truncation.
+- In machine learning, [DropBack](https://arxiv.org/abs/1806.06949) regenerates untrained weights from a seed and stores only the tracked ones.
+
+## Credits
+
+The code, tests and this README were written by Claude Opus 5.6 and Claude Opus 5.5 (Anthropic's AI models) in Claude Code. The idea and direction came from [@choterry77777-ux](https://github.com/choterry77777-ux).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
