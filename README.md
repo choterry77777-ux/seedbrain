@@ -106,12 +106,35 @@ clang -O3 -mcpu=native -ffast-math digits.c -lz -o digits && ./digits ../data/mn
 python3 mlp.py ../data/mnist                                                          # needs NumPy
 ```
 
+## And as a tiny language model? (`lm/`)
+
+The same question for text: guess the next character of 1.9M characters of manual pages. Every model has about 110K learned numbers. The spiking nets see the last 8 characters through one layer of integrate-and-fire neurons (no leak, steady input, so close to a quantized ordinary network; again not the `brain/` engine). The LLM is a two-layer transformer that sees 64 characters.
+
+| Model | Next character right | Bits per character (lower is better) |
+|---|---|---|
+| Counting character triples (27K numbers) | 41.3% | 2.92 |
+| Spiking, only the synapses into the outputs learn | 44.6% | 3.07 |
+| Spiking, the middle layer learns too (direct feedback alignment) | 57.7% | 2.42 |
+| Spiking, ordinary backpropagation | 58.8% | 2.35 |
+| Transformer | 59.2% | 2.15 |
+
+- Letting the middle layer learn was the big step, and the brain-plausible way of doing it came within about 1 point of backpropagation.
+- The transformer is still better. After 3M training characters it was about even on accuracy (56.0% vs 56.4%); after 12M, the numbers in the table, it was ahead.
+- Nothing here is new: feedback alignment dates from 2016, and spiking language models such as SpikeGPT already exist.
+- The step size was chosen on separate validation text; one run each.
+
+```bash
+mkdir -p data/text && for p in bash curl rsync ssh ssh_config zshall; do man $p | col -b > data/text/$p.man; done
+python3 -c "import glob; t=' '.join(' '.join(open(f, errors='ignore').read() for f in sorted(glob.glob('data/text/*.man'))).split()); open('data/text/corpus.txt','w').write(''.join(c for c in t if 32 <= ord(c) < 127))"
+cd lm && CHARS=12000000 python3 lm.py ../data/text/corpus.txt   # needs NumPy
+```
+
 ## What is not done
 
 - Creatures that learn within their lifetime. The learning rule was fixed, but it has not been shown to help them yet.
 - Zooming in: running groups normally and expanding only the patch you look at into real neurons.
 - A viewer that shows neurons firing.
-- Any evidence that these ideas help machine learning: the digit test above found none.
+- Any evidence that these ideas help machine learning: the digit and text tests above found none.
 
 ## Building and running
 
@@ -147,6 +170,7 @@ cmd/bench   benchmarks for the lazy engine
 cmd/evolve  evolution of creatures
 cortex/     stamp engine, conventional engine, reference, group engines (C, Metal, Python)
 digits/     digit reading: spiking brain (C) and ordinary network (NumPy)
+lm/         next-character models: spiking nets and a small transformer (NumPy)
 ```
 
 ## Related work
