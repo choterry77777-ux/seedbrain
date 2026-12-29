@@ -76,12 +76,42 @@ So the group engine gets within about 2× of real time at full size, but it is n
 - The timing of sudden bursts is off by about 20%, and the swing of total activity is much smaller than in the real network (variance/mean 30 vs 72 at 4.2M neurons). The cause is not known yet.
 - Groups were only compared at 1000 synapses per neuron. The 7000-synapse comparison never finished.
 
+## Can a brain like this learn to read digits? (`digits/`)
+
+A first test of whether these ideas help machine learning, on MNIST. It is a small separate program, not the `brain/` engine: 784 spiking pixels, one layer of integrate-and-fire neurons whose wiring comes from a hash and is never stored, and ten output neurons. Only the synapses into the outputs learn. The ordinary network is one hidden layer trained by backpropagation, with the same number of learned numbers.
+
+Test accuracy after 10 passes (50,000 training images):
+
+| Learned numbers | ~8K | ~40K | ~160K |
+|---|---|---|---|
+| Brain, the `brain/` engine's own learning rule | 11.4% | 8.3% | 7.4% |
+| Brain, told only "right" or "wrong" | 93.2% | 95.2% | 95.8% |
+| Brain, told the correct digit | 90.0% | 94.5% | 95.8% |
+| Ordinary network (backpropagation) | 93.7% | 97.3% | 98.0% |
+| Pixels straight to the outputs, no middle layer | 92.6% | | |
+
+- **The ordinary network was better at every size.** The brain came close only at the smallest one, where neither is much better than using the pixels directly.
+- The engine's own rule cannot do this at all (chance is 10%): a reward strengthens whatever just fired, without saying which answer it was for. What works is changing only the synapses into the neuron that answered, by how surprising the reward was. That is a known method (logistic bandit learning on random features), close to what the fly's mushroom body is thought to do.
+- With only "right or wrong" the brain also learns more slowly: 89–91% after one pass, against 92–96% for the ordinary network.
+- One run each, and both were only lightly tuned. The "told the correct digit" row often did best at the smallest step tried, so it is probably underestimated.
+- The brain also keeps one average firing rate per middle neuron, about 10% on top of the learned numbers.
+
+```bash
+mkdir -p data/mnist && cd data/mnist
+for f in train-images-idx3 train-labels-idx1 t10k-images-idx3 t10k-labels-idx1; do
+  curl -fsSLO https://ossci-datasets.s3.amazonaws.com/mnist/$f-ubyte.gz
+done
+cd ../../digits
+clang -O3 -mcpu=native -ffast-math digits.c -lz -o digits && ./digits ../data/mnist   # about 8 min
+python3 mlp.py ../data/mnist                                                          # needs NumPy
+```
+
 ## What is not done
 
 - Creatures that learn within their lifetime. The learning rule was fixed, but it has not been shown to help them yet.
 - Zooming in: running groups normally and expanding only the patch you look at into real neurons.
 - A viewer that shows neurons firing.
-- Any test of whether these ideas help machine learning.
+- Any evidence that these ideas help machine learning: the digit test above found none.
 
 ## Building and running
 
@@ -116,6 +146,7 @@ world/      procedural world and creatures (Go)
 cmd/bench   benchmarks for the lazy engine
 cmd/evolve  evolution of creatures
 cortex/     stamp engine, conventional engine, reference, group engines (C, Metal, Python)
+digits/     digit reading: spiking brain (C) and ordinary network (NumPy)
 ```
 
 ## Related work
